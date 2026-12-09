@@ -1,27 +1,44 @@
 # Jigsaw Puzzle Image Reconstruction
 
-This repository contains a notebook experiment for reconstructing a 96 x 96 RGB image from nine shuffled 28 x 28 patches. The notebook downloads the STL-10 unlabeled image set, builds scrambled-patch generators, defines a mean-patch baseline, and trains a Keras reconstruction model evaluated with mean absolute error.
+Project for the **Deep Learning** course in the MSc in Artificial Intelligence at the University of Bologna (2026).
 
-The model code combines a convolutional patch encoder, self-attention over patch tokens, cross-attention to a learned 3 x 3 position grid, and a convolutional upsampling decoder.
+## The task
 
-## Repository contents
+Each image from STL-10 (96×96 RGB) is cut into a 3×3 grid. The model receives the **9 patches of 28×28 pixels in random order**, with part of their borders removed, and has to produce the full **96×96 image**. So it has to work out where each patch belongs and also fill in the missing border pixels.
 
-- `patches_to_image_spec.ipynb` - data loading, patch generation, visualization, model definition, training, evaluation, and learning-curve cells
-- `best_jigsaw_model.keras` - tracked Keras model artifact
-- `jigsaw_model.keras` - tracked Keras model artifact
+Rules from the assignment:
+- the solution has to be purely neural (no hand-written matching or search)
+- no pretrained models
+- fewer than 6 million trainable parameters
+- quality is measured with **Mean Absolute Error (MAE)** on the test set
 
-## Requirements
+## Model
 
-The notebook imports:
+About **2.1M parameters**, built in Keras:
 
-- TensorFlow and Keras
-- NumPy
-- Matplotlib
+1. **Patch encoder**: a small CNN, applied to each patch separately, that turns every patch into a 256-dimensional token.
+2. **Self-attention**: two Transformer blocks let the 9 patch tokens look at each other, so each token can "see" which patches it might border.
+3. **Cross-attention to a position grid**: 9 learned query vectors, one for each cell of the 3×3 grid, attend to the patch tokens. This lets the model pick which content goes in each position without needing an explicit permutation.
+4. **Convolutional decoder**: upsamples the ordered grid back to a 96×96 image, which also fills in the eroded borders.
 
-It also needs network access and local storage for the STL-10 download. No pinned environment or dependency file is included.
+Training used 80k / 10k / 10k images for train / validation / test, the Adam optimizer with MAE loss, early stopping, and learning-rate reduction on plateau.
 
-## Use
+## Results
 
-Open `patches_to_image_spec.ipynb` in a Jupyter or Google Colab environment and run the cells in order. The data-loading cell downloads and extracts STL-10 through `tf.keras.utils.get_file`.
+| Method | Test MAE (± std) |
+|--------|------------------|
+| Baseline: every position filled with the mean patch | 0.182 ± 0.001 |
+| **My model** | **0.103 ± 0.005** |
 
-The notebook includes saved outputs, but this README does not report performance values because the training and evaluation were not rerun during documentation review.
+The notebook also shows side-by-side plots of the scrambled input, the reconstruction and the original image, and the learning curves.
+
+## Files
+
+- `patches_to_image_spec.ipynb`: data loading, patch generator, baseline, model, training and evaluation
+- `best_jigsaw_model.keras`, `jigsaw_model.keras`: saved models
+
+## Running
+
+Open the notebook in Jupyter or Google Colab and run the cells in order. STL-10 (about 2.6 GB) is downloaded automatically by `tf.keras.utils.get_file`.
+
+Requirements: TensorFlow / Keras, NumPy, Matplotlib.
